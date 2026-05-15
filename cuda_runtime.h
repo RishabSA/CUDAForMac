@@ -2,11 +2,18 @@
 
 #include <stddef.h>
 
-// CUDA keywords, written as the attributes clang understands
+// CUDA keywords, only used when clang compiles a .cu file
+#ifdef __CUDA__
 #define __global__ __attribute__((global))
 #define __device__ __attribute__((device))
 #define __host__ __attribute__((host))
 #define __shared__ __attribute__((shared))
+#else
+#define __global__
+#define __device__
+#define __host__
+#define __shared__
+#endif
 
 struct uint3 {
     unsigned int x, y, z;
@@ -16,21 +23,34 @@ struct uint3 {
 struct dim3 {
     unsigned int x, y, z;
 
-    __host__ __device__ dim3(unsigned int x = 1, unsigned int y = 1, unsigned int z = 1)
-        : x(x), y(y), z(z) {}
+    dim3(unsigned int x = 1, unsigned int y = 1, unsigned int z = 1) : x(x), y(y), z(z) {}
 };
 
-// Position of the current thread, only available inside kernels
+// Position of the current thread
 extern __device__ const uint3 threadIdx;
 extern __device__ const uint3 blockIdx;
 extern __device__ const uint3 blockDim;
 extern __device__ const uint3 gridDim;
 
 enum cudaError_t {
-    cudaSuccess = 0
+    cudaSuccess = 0,
+    cudaErrorMemoryAllocation = 2,
+    cudaErrorInvalidDevicePointer = 17
+};
+
+enum cudaMemcpyKind {
+    cudaMemcpyHostToHost = 0,
+    cudaMemcpyHostToDevice = 1,
+    cudaMemcpyDeviceToHost = 2,
+    cudaMemcpyDeviceToDevice = 3
 };
 
 typedef struct CUDAStream* cudaStream_t;
 
-// Clang turns kernel<<<grid, block>>>(...) into a call to this function
+// Memory functions
+extern "C" cudaError_t cudaMalloc(void** pointer, size_t size);
+extern "C" cudaError_t cudaFree(void* pointer);
+extern "C" cudaError_t cudaMemcpy(void* destination, const void* source, size_t size, cudaMemcpyKind kind);
+
+// Clang turns kernel<<<grid, block() into a call to this
 extern "C" cudaError_t cudaConfigureCall(dim3 grid_size, dim3 block_size, size_t shared_size = 0, cudaStream_t stream = 0);
