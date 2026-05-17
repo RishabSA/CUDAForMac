@@ -19,7 +19,7 @@ struct uint3 {
     unsigned int x, y, z;
 };
 
-// Grid and block sizes, where any size left out is 1
+// Grid and block sizes
 struct dim3 {
     unsigned int x, y, z;
 
@@ -52,5 +52,5 @@ extern "C" cudaError_t cudaMalloc(void** pointer, size_t size);
 extern "C" cudaError_t cudaFree(void* pointer);
 extern "C" cudaError_t cudaMemcpy(void* destination, const void* source, size_t size, cudaMemcpyKind kind);
 
-// Clang turns kernel<<<grid, block() into a call to this
+// Clang turns kernel<<<grid, block>>>() into a call to this
 extern "C" cudaError_t cudaConfigureCall(dim3 grid_size, dim3 block_size, size_t shared_size = 0, cudaStream_t stream = 0);
