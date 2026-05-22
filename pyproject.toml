@@ -1,0 +1,6 @@
+[project]
+name = "cuda-for-mac"
+version = "0.1.0"
+description = "Run simple CUDA kernels on a Mac"
+requires-python = ">=3.11"
+dependencies = ["clang>=21,<22"]
