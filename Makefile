@@ -22,8 +22,8 @@ build/%.o: demos/%.cu cuda_runtime.h | build
 build/cuda_runtime.o: cuda_runtime.mm cuda_runtime.h | build
 	clang++ $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
-build/%.metal: demos/%.metal | build
-	cp $< $@
+build/%.metal: demos/%.cu translator.py cuda_runtime.h | build
+	uv run translator.py $< $@
 
 build:
 	mkdir -p build
