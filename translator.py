@@ -69,19 +69,24 @@ def parse_cuda_file(path: str) -> TranslationUnit:
     return translation_unit
 
 
-def find_kernels(translation_unit: TranslationUnit) -> list[Cursor]:
-    kernels = []
+def find_functions(
+    translation_unit: TranslationUnit, attribute: CursorKind
+) -> list[Cursor]:
+    functions = []
 
-    # Kernels have __global__
     for cursor in translation_unit.cursor.get_children():
+        # Skip everything that comes from an included header
+        if str(cursor.location.file) != translation_unit.spelling:
+            continue
+
         attributes = [child.kind for child in cursor.get_children()]
-        if CursorKind.CUDAGLOBAL_ATTR in attributes and cursor.is_definition():
-            kernels.append(cursor)
+        if attribute in attributes and cursor.is_definition():
+            functions.append(cursor)
 
-    return kernels
+    return functions
 
 
-def translate_parameters(kernel: Cursor) -> str:
+def translate_kernel_parameters(kernel: Cursor) -> str:
     parameters = []
 
     for index, parameter in enumerate(kernel.get_arguments()):
@@ -96,9 +101,9 @@ def translate_parameters(kernel: Cursor) -> str:
     return ", ".join(parameters + thread_parameters)
 
 
-def translate_body(kernel: Cursor, source: bytes) -> str:
+def translate_body(function: Cursor, source: bytes) -> str:
     # The body is the last part of a function
-    body = list(kernel.get_children())[-1]
+    body = list(function.get_children())[-1]
     position = body.extent.start.offset
     metal_body = b""
 
@@ -119,8 +124,28 @@ def translate_body(kernel: Cursor, source: bytes) -> str:
     return metal_body.decode()
 
 
+def translate_helper(helper: Cursor, source: bytes) -> str:
+    parameters = []
+
+    for parameter in helper.get_arguments():
+        metal_type = parameter.type.spelling
+
+        # Pointers are GPU buffers, and references are the kernel's own variables
+        if parameter.type.kind == TypeKind.POINTER:
+            metal_type = f"device {metal_type}"
+        elif parameter.type.kind == TypeKind.LVALUEREFERENCE:
+            metal_type = f"thread {metal_type}"
+
+        parameters.append(f"{metal_type} {parameter.spelling}")
+
+    return_type = helper.result_type.spelling
+    body = translate_body(helper, source)
+
+    return f"{return_type} {helper.spelling}({', '.join(parameters)}) {body}"
+
+
 def translate_kernel(kernel: Cursor, source: bytes) -> str:
-    parameters = translate_parameters(kernel)
+    parameters = translate_kernel_parameters(kernel)
     body = translate_body(kernel, source)
 
     return f"kernel void {kernel.spelling}({parameters}) {body}"
@@ -137,7 +162,12 @@ if __name__ == "__main__":
     # Clang counts positions in bytes, so the file is read as bytes too
     source = Path(args.input_path).read_bytes()
 
-    kernels = [
-        translate_kernel(kernel, source) for kernel in find_kernels(translation_unit)
-    ]
-    Path(args.output_path).write_text("\n".join([metal_header] + kernels))
+    # Helpers go first, because Metal needs them before the kernels that call them
+    metal_code = [metal_header]
+    for helper in find_functions(translation_unit, CursorKind.CUDADEVICE_ATTR):
+        metal_code.append(translate_helper(helper, source))
+
+    for kernel in find_functions(translation_unit, CursorKind.CUDAGLOBAL_ATTR):
+        metal_code.append(translate_kernel(kernel, source))
+
+    Path(args.output_path).write_text("\n".join(metal_code))
