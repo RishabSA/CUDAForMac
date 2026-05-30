@@ -24,6 +24,9 @@ thread_parameters = [
     "uint3 gridDim [[threadgroups_per_grid]]",
 ]
 
+# Types that Metal does not have, and what to use instead
+unsupported_types = {"double": "float", "long long": "long"}
+
 
 def parse_cuda_file(path: str) -> TranslationUnit:
     # Get clang, macOS headers, and clang headers
@@ -84,6 +87,23 @@ def find_functions(
             functions.append(cursor)
 
     return functions
+
+
+def check_types(function: Cursor) -> None:
+    for cursor in function.walk_preorder():
+        if (
+            not cursor.kind.is_declaration()
+            and cursor.kind != CursorKind.CSTYLE_CAST_EXPR
+        ):
+            continue
+
+        # The canonical type sees through typedefs
+        # Example: Metal does not support double, use float instead
+        type_name = cursor.type.get_canonical().spelling
+        for unsupported_type, replacement in unsupported_types.items():
+            if unsupported_type in type_name:
+                location = cursor.location
+                sys.exit(f"{location.file}:{location.line}:{location.column}: error: Metal does not support {unsupported_type}, use {replacement} instead")
 
 
 def translate_kernel_parameters(kernel: Cursor) -> str:
@@ -162,12 +182,18 @@ if __name__ == "__main__":
     # Clang counts positions in bytes, so the file is read as bytes too
     source = Path(args.input_path).read_bytes()
 
+    helpers = find_functions(translation_unit, CursorKind.CUDADEVICE_ATTR)
+    kernels = find_functions(translation_unit, CursorKind.CUDAGLOBAL_ATTR)
+
+    for function in helpers + kernels:
+        check_types(function)
+
     # Helpers go first, because Metal needs them before the kernels that call them
     metal_code = [metal_header]
-    for helper in find_functions(translation_unit, CursorKind.CUDADEVICE_ATTR):
+    for helper in helpers:
         metal_code.append(translate_helper(helper, source))
 
-    for kernel in find_functions(translation_unit, CursorKind.CUDAGLOBAL_ATTR):
+    for kernel in kernels:
         metal_code.append(translate_kernel(kernel, source))
 
     Path(args.output_path).write_text("\n".join(metal_code))
