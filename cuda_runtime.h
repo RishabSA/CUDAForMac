@@ -32,6 +32,22 @@ extern __device__ const uint3 blockIdx;
 extern __device__ const uint3 blockDim;
 extern __device__ const uint3 gridDim;
 
+// Math functions for kernels, which the translator replaces with the Metal versions
+#ifdef __CUDA__
+__device__ float sqrtf(float value);
+__device__ float expf(float value);
+__device__ float logf(float value);
+__device__ float sinf(float value);
+__device__ float cosf(float value);
+__device__ float tanf(float value);
+__device__ float floorf(float value);
+__device__ float ceilf(float value);
+__device__ float fabsf(float value);
+__device__ float fminf(float first, float second);
+__device__ float fmaxf(float first, float second);
+__device__ float powf(float base, float exponent);
+#endif
+
 enum cudaError_t {
     cudaSuccess = 0,
     cudaErrorMemoryAllocation = 2,

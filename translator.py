@@ -12,8 +12,22 @@ from clang.cindex import (
     TypeKind,
 )
 
+# Metal has different names for math functions from CUDA
 metal_header = """#include <metal_stdlib>
 using namespace metal;
+
+#define sqrtf sqrt
+#define expf exp
+#define logf log
+#define sinf sin
+#define cosf cos
+#define tanf tan
+#define floorf floor
+#define ceilf ceil
+#define fabsf fabs
+#define fminf fmin
+#define fmaxf fmax
+#define powf pow
 """
 
 # Metal passes the thread position to a kernel as extra parameters
@@ -103,7 +117,9 @@ def check_types(function: Cursor) -> None:
         for unsupported_type, replacement in unsupported_types.items():
             if unsupported_type in type_name:
                 location = cursor.location
-                sys.exit(f"{location.file}:{location.line}:{location.column}: error: Metal does not support {unsupported_type}, use {replacement} instead")
+                sys.exit(
+                    f"{location.file}:{location.line}:{location.column}: error: Metal does not support {unsupported_type}, use {replacement} instead"
+                )
 
 
 def translate_kernel_parameters(kernel: Cursor) -> str:
