@@ -1,4 +1,4 @@
-DEMOS = saxpy
+DEMOS = saxpy matrix_multiply
 
 CXXFLAGS = -std=c++17 -O2 -Wall -I.
 
