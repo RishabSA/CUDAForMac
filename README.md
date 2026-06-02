@@ -4,12 +4,50 @@ Run simple CUDA kernels on a Mac.
 
 CUDA code normally needs an NVIDIA GPU. This project translates CUDA kernels to Metal, Apple's GPU language, so the same `.cu` file can run on Apple Silicon.
 
-## How it will work
+## Running the demos
 
-1. **Translator:** a Python script reads the kernels in a `.cu` file and rewrites them as Metal code. For example, `threadIdx` becomes Metal's thread position, and `__shared__` memory becomes `threadgroup` memory.
-2. **Runtime:** a small library provides the CUDA functions that the rest of the program calls, such as `cudaMalloc` and `cudaMemcpy`, and runs them with Metal.
-3. **Demos:** each example runs a CUDA kernel on the Mac's GPU and checks the result against the same calculation on the CPU.
+You need a Mac with Apple Silicon, macOS 15 or newer, [Xcode](https://developer.apple.com/xcode/), and [uv](https://docs.astral.sh/uv/).
+
+```
+make saxpy
+```
+
+This translates, builds, and runs one demo. Use `make` to run all of them.
+
+| Demo | What it does |
+| --- | --- |
+| `saxpy` | Computes `scale * x + y` for a million numbers |
+| `matrix_multiply` | Multiplies two 500 x 500 matrices |
+| `mandelbrot` | Draws the Mandelbrot set and saves it to `build/mandelbrot.ppm` |
+| `reduction` | Adds up a million numbers using shared memory |
+| `histogram` | Counts how often each value appears using atomics |
+
+Each demo does the same calculation on the CPU and prints `PASSED` if the results match:
+
+```
+Reduction of 1000000 numbers
+GPU total: 49500000
+CPU total: 49500000
+PASSED
+```
+
+To run your own kernel, add a `.cu` file to `demos/` and put its name in the `DEMOS` list in the `Makefile`.
+
+## How it works
+
+1. **Translator:** `translator.py` reads the kernels in a `.cu` file with clang and rewrites them as Metal code. For example, pointers become GPU buffers, and `__shared__` memory becomes `threadgroup` memory.
+2. **Runtime:** `cuda_runtime.mm` provides the CUDA functions that the rest of the program calls, such as `cudaMalloc` and `cudaMemcpy`, and launches the kernels with Metal.
+3. **Build:** the `Makefile` compiles the CPU side of the `.cu` file with clang, which already understands CUDA syntax such as `kernel<<<grid, block>>>()`.
+
+## What works
+
+- `threadIdx`, `blockIdx`, `blockDim` and `gridDim`, in up to three dimensions
+- `__device__` helper functions
+- `#define` and `const` values at the top of the file
+- `__shared__` memory and `__syncthreads()`
+- `atomicAdd` on GPU memory
+- Common `float` math functions such as `sqrtf`, `expf` and `powf`
 
 ## Limits
 
-This covers a small part of CUDA, enough for simple kernels. Apple GPUs do not support `double`, so kernels need to use `float`. Textures, multiple GPUs, and CUDA libraries such as cuBLAS are not supported.
+This covers a small part of CUDA, enough for simple kernels. Apple GPUs do not support `double`, so kernels need to use `float`. Textures, templates, multiple GPUs, and CUDA libraries such as cuBLAS are not supported.
