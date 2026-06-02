@@ -72,7 +72,12 @@ def parse_cuda_file(path: str) -> TranslationUnit:
         resource_path,
     ]
 
-    translation_unit = Index.create().parse(path, args=arguments)
+    # Keep #define lines in the tree
+    translation_unit = Index.create().parse(
+        path,
+        args=arguments,
+        options=TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD,
+    )
 
     errors = [
         str(diagnostic)
@@ -120,6 +125,24 @@ def check_types(function: Cursor) -> None:
                 sys.exit(
                     f"{location.file}:{location.line}:{location.column}: error: Metal does not support {unsupported_type}, use {replacement} instead"
                 )
+
+
+def translate_constants(translation_unit: TranslationUnit, source: bytes) -> list[str]:
+    constants = []
+
+    for cursor in translation_unit.cursor.get_children():
+        # Skip everything that comes from an included header
+        if str(cursor.location.file) != translation_unit.spelling:
+            continue
+
+        text = source[cursor.extent.start.offset : cursor.extent.end.offset].decode()
+        if cursor.kind == CursorKind.MACRO_DEFINITION:
+            constants.append(f"#define {text}")
+
+        elif cursor.kind == CursorKind.VAR_DECL and cursor.type.is_const_qualified():
+            constants.append(f"constant {text};")
+
+    return constants
 
 
 def translate_kernel_parameters(kernel: Cursor) -> str:
@@ -205,7 +228,8 @@ if __name__ == "__main__":
         check_types(function)
 
     # Helpers go first, because Metal needs them before the kernels that call them
-    metal_code = [metal_header]
+    metal_code = [metal_header, translate_constants(translation_unit, source)]
+
     for helper in helpers:
         metal_code.append(translate_helper(helper, source))
 
