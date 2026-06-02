@@ -228,7 +228,7 @@ if __name__ == "__main__":
         check_types(function)
 
     # Helpers go first, because Metal needs them before the kernels that call them
-    metal_code = [metal_header, translate_constants(translation_unit, source)]
+    metal_code = [metal_header] + translate_constants(translation_unit, source)
 
     for helper in helpers:
         metal_code.append(translate_helper(helper, source))
