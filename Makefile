@@ -1,4 +1,4 @@
-DEMOS = saxpy matrix_multiply mandelbrot
+DEMOS = saxpy matrix_multiply mandelbrot reduction
 
 CXXFLAGS = -std=c++17 -O2 -Wall -I.
 

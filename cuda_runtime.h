@@ -48,6 +48,11 @@ __device__ float fmaxf(float first, float second);
 __device__ float powf(float base, float exponent);
 #endif
 
+// Make every thread in a block wait until the others get to the same line
+#ifdef __CUDA__
+__device__ void __syncthreads();
+#endif
+
 enum cudaError_t {
     cudaSuccess = 0,
     cudaErrorMemoryAllocation = 2,

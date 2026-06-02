@@ -28,6 +28,9 @@ using namespace metal;
 #define fminf fmin
 #define fmaxf fmax
 #define powf pow
+
+#define __shared__ threadgroup
+#define __syncthreads() threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device)
 """
 
 # Metal passes the thread position to a kernel as extra parameters
