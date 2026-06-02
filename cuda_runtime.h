@@ -53,6 +53,13 @@ __device__ float powf(float base, float exponent);
 __device__ void __syncthreads();
 #endif
 
+// Atomic Addition: adds to a value in memory without other threads getting in the way, and returns the old value
+#ifdef __CUDA__
+__device__ int atomicAdd(int* address, int value);
+__device__ unsigned int atomicAdd(unsigned int* address, unsigned int value);
+__device__ float atomicAdd(float* address, float value);
+#endif
+
 enum cudaError_t {
     cudaSuccess = 0,
     cudaErrorMemoryAllocation = 2,

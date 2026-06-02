@@ -31,6 +31,11 @@ using namespace metal;
 
 #define __shared__ threadgroup
 #define __syncthreads() threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device)
+
+template <typename Type, typename Value>
+Type atomicAdd(device Type* address, Value value) {
+    return atomic_fetch_add_explicit((device atomic<Type>*)address, value, memory_order_relaxed);
+}
 """
 
 # Metal passes the thread position to a kernel as extra parameters
