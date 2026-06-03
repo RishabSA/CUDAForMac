@@ -9,6 +9,7 @@ from clang.cindex import (
     Diagnostic,
     Index,
     TranslationUnit,
+    Type,
     TypeKind,
 )
 
@@ -29,6 +30,20 @@ using namespace metal;
 #define fmaxf fmax
 #define powf pow
 
+// Metal's normal 3-value types take up 16 bytes, but CUDA's take up 12
+typedef uint3 thread_position;
+#define float3 packed_float3
+#define int3 packed_int3
+#define uint3 packed_uint3
+
+#define make_float2 float2
+#define make_float3 float3
+#define make_float4 float4
+#define make_int2 int2
+#define make_int3 int3
+#define make_int4 int4
+#define make_uint3 uint3
+
 #define __shared__ threadgroup
 #define __syncthreads() threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device)
 
@@ -40,10 +55,10 @@ Type atomicAdd(device Type* address, Value value) {
 
 # Metal passes the thread position to a kernel as extra parameters
 thread_parameters = [
-    "uint3 threadIdx [[thread_position_in_threadgroup]]",
-    "uint3 blockIdx [[threadgroup_position_in_grid]]",
-    "uint3 blockDim [[threads_per_threadgroup]]",
-    "uint3 gridDim [[threadgroups_per_grid]]",
+    "thread_position threadIdx [[thread_position_in_threadgroup]]",
+    "thread_position blockIdx [[threadgroup_position_in_grid]]",
+    "thread_position blockDim [[threads_per_threadgroup]]",
+    "thread_position gridDim [[threadgroups_per_grid]]",
 ]
 
 # Types that Metal does not have, and what to use instead
@@ -135,8 +150,36 @@ def check_types(function: Cursor) -> None:
                 )
 
 
-def translate_constants(translation_unit: TranslationUnit, source: bytes) -> list[str]:
-    constants = []
+def contains_pointer(value_type: Type) -> bool:
+    value_type = value_type.get_canonical()
+
+    if value_type.kind == TypeKind.CONSTANTARRAY:
+        return contains_pointer(value_type.element_type)
+
+    if value_type.kind == TypeKind.RECORD:
+        return any(contains_pointer(field.type) for field in value_type.get_fields())
+
+    return value_type.kind == TypeKind.POINTER
+
+
+def check_parameters(kernel: Cursor) -> None:
+    for parameter in kernel.get_arguments():
+        parameter_type = parameter.type.get_canonical()
+        if parameter_type.kind == TypeKind.POINTER:
+            parameter_type = parameter_type.get_pointee()
+
+        # The GPU can't use CPU addresses
+        if contains_pointer(parameter_type):
+            location = parameter.location
+            sys.exit(
+                f"{location.file}:{location.line}:{location.column}: error: Pass the pointers inside {parameter.spelling} as separate kernel parameters"
+            )
+
+
+def translate_declarations(
+    translation_unit: TranslationUnit, source: bytes
+) -> list[str]:
+    declarations = []
 
     for cursor in translation_unit.cursor.get_children():
         # Skip everything that comes from an included header
@@ -145,12 +188,16 @@ def translate_constants(translation_unit: TranslationUnit, source: bytes) -> lis
 
         text = source[cursor.extent.start.offset : cursor.extent.end.offset].decode()
         if cursor.kind == CursorKind.MACRO_DEFINITION:
-            constants.append(f"#define {text}")
+            declarations.append(f"#define {text}")
 
         elif cursor.kind == CursorKind.VAR_DECL and cursor.type.is_const_qualified():
-            constants.append(f"constant {text};")
+            declarations.append(f"constant {text};")
 
-    return constants
+        # Only copy plain structs, because Metal cannot use ones that hold things like std::string
+        elif cursor.kind == CursorKind.STRUCT_DECL and cursor.type.is_pod():
+            declarations.append(f"{text};")
+
+    return declarations
 
 
 def translate_kernel_parameters(kernel: Cursor) -> str:
@@ -235,8 +282,11 @@ if __name__ == "__main__":
     for function in helpers + kernels:
         check_types(function)
 
+    for kernel in kernels:
+        check_parameters(kernel)
+
     # Helpers go first, because Metal needs them before the kernels that call them
-    metal_code = [metal_header] + translate_constants(translation_unit, source)
+    metal_code = [metal_header] + translate_declarations(translation_unit, source)
 
     for helper in helpers:
         metal_code.append(translate_helper(helper, source))

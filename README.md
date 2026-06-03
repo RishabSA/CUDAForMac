@@ -44,6 +44,7 @@ To run your own kernel, add a `.cu` file to `demos/` and put its name in the `DE
 - `threadIdx`, `blockIdx`, `blockDim` and `gridDim`, in up to three dimensions
 - `__device__` helper functions
 - `#define` and `const` values at the top of the file
+- Structs, and vector types such as `float2`, `float3` and `float4`
 - `__shared__` memory and `__syncthreads()`
 - `atomicAdd` on GPU memory
 - Common `float` math functions such as `sqrtf`, `expf` and `powf`

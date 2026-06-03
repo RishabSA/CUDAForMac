@@ -15,9 +15,42 @@
 #define __shared__
 #endif
 
+// Vector types with the same sizes and alignment as in CUDA
+struct alignas(8) float2 {
+    float x, y;
+};
+
+struct float3 {
+    float x, y, z;
+};
+
+struct alignas(16) float4 {
+    float x, y, z, w;
+};
+
+struct alignas(8) int2 {
+    int x, y;
+};
+
+struct int3 {
+    int x, y, z;
+};
+
+struct alignas(16) int4 {
+    int x, y, z, w;
+};
+
 struct uint3 {
     unsigned int x, y, z;
 };
+
+__host__ __device__ inline float2 make_float2(float x, float y) { return {x, y}; }
+__host__ __device__ inline float3 make_float3(float x, float y, float z) { return {x, y, z}; }
+__host__ __device__ inline float4 make_float4(float x, float y, float z, float w) { return {x, y, z, w}; }
+__host__ __device__ inline int2 make_int2(int x, int y) { return {x, y}; }
+__host__ __device__ inline int3 make_int3(int x, int y, int z) { return {x, y, z}; }
+__host__ __device__ inline int4 make_int4(int x, int y, int z, int w) { return {x, y, z, w}; }
+__host__ __device__ inline uint3 make_uint3(unsigned int x, unsigned int y, unsigned int z) { return {x, y, z}; }
 
 // Grid and block sizes
 struct dim3 {
