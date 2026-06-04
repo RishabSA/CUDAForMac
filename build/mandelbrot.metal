@@ -1,6 +1,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
+// Metal has different names for math functions from CUDA
 #define sqrtf sqrt
 #define expf exp
 #define logf log
@@ -31,9 +32,104 @@ typedef uint3 thread_position;
 #define __shared__ threadgroup
 #define __syncthreads() threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device)
 
-template <typename Type, typename Value>
-Type atomicAdd(device Type* address, Value value) {
-    return atomic_fetch_add_explicit((device atomic<Type>*)address, value, memory_order_relaxed);
+// Metal's atomic functions need atomic pointers, for GPU memory and for shared memory
+template <typename Type>
+device atomic<Type>* make_atomic(device Type* address) {
+    return (device atomic<Type>*)address;
+}
+
+template <typename Type>
+threadgroup atomic<Type>* make_atomic(threadgroup Type* address) {
+    return (threadgroup atomic<Type>*)address;
+}
+
+template <typename Pointer, typename Value>
+auto atomicAdd(Pointer address, Value value) {
+    return atomic_fetch_add_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Value>
+auto atomicSub(Pointer address, Value value) {
+    return atomic_fetch_sub_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Value>
+auto atomicMin(Pointer address, Value value) {
+    return atomic_fetch_min_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Value>
+auto atomicMax(Pointer address, Value value) {
+    return atomic_fetch_max_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Value>
+auto atomicAnd(Pointer address, Value value) {
+    return atomic_fetch_and_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Value>
+auto atomicOr(Pointer address, Value value) {
+    return atomic_fetch_or_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Value>
+auto atomicXor(Pointer address, Value value) {
+    return atomic_fetch_xor_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Value>
+auto atomicExch(Pointer address, Value value) {
+    return atomic_exchange_explicit(make_atomic(address), value, memory_order_relaxed);
+}
+
+template <typename Pointer, typename Compare, typename Value>
+auto atomicCAS(Pointer address, Compare compare, Value value) {
+    // Give the compare value the same type as the value in memory
+    auto expected = *address;
+    expected = compare;
+
+    auto old_value = expected;
+    bool changed = false;
+
+    while (!changed && old_value == expected) {
+        changed = atomic_compare_exchange_weak_explicit(make_atomic(address), &old_value, value, memory_order_relaxed, memory_order_relaxed);
+    }
+
+    return old_value;
+}
+
+// Metal does not have atomicInc or atomicDec, so try again whenever another thread changes the value first
+template <typename Pointer>
+uint atomicInc(Pointer address, uint limit) {
+    uint old_value = *address;
+
+    while (true) {
+        uint new_value = old_value >= limit ? 0 : old_value + 1;
+        uint current_value = atomicCAS(address, old_value, new_value);
+        
+        if (current_value == old_value) {
+            return old_value;
+        }
+
+        old_value = current_value;
+    }
+}
+
+template <typename Pointer>
+uint atomicDec(Pointer address, uint limit) {
+    uint old_value = *address;
+
+    while (true) {
+        uint new_value = old_value == 0 || old_value > limit ? limit : old_value - 1;
+        uint current_value = atomicCAS(address, old_value, new_value);
+
+        if (current_value == old_value) {
+            return old_value;
+        }
+
+        old_value = current_value;
+    }
 }
 
 int count_steps(float point_x, float point_y, int maximum_steps) {

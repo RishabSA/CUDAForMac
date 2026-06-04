@@ -1,4 +1,4 @@
-DEMOS = saxpy matrix_multiply mandelbrot reduction histogram
+DEMOS = saxpy matrix_multiply mandelbrot reduction histogram atomics
 
 CXXFLAGS = -std=c++17 -O2 -Wall -I.
 
@@ -22,7 +22,7 @@ build/%.o: demos/%.cu cuda_runtime.h | build
 build/cuda_runtime.o: cuda_runtime.mm cuda_runtime.h | build
 	clang++ $(CXXFLAGS) -fobjc-arc -c $< -o $@
 
-build/%.metal: demos/%.cu translator.py cuda_runtime.h | build
+build/%.metal: demos/%.cu translator.py cuda_runtime.h cuda_functions.metal | build
 	uv run translator.py $< $@
 
 build:

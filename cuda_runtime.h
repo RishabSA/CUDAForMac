@@ -86,11 +86,36 @@ __device__ float powf(float base, float exponent);
 __device__ void __syncthreads();
 #endif
 
-// Atomic Addition: adds to a value in memory without other threads getting in the way, and returns the old value
+// Atomic functions: change a value in memory without other threads getting in the way, and return the old value
 #ifdef __CUDA__
 __device__ int atomicAdd(int* address, int value);
 __device__ unsigned int atomicAdd(unsigned int* address, unsigned int value);
 __device__ float atomicAdd(float* address, float value);
+__device__ int atomicSub(int* address, int value);
+__device__ unsigned int atomicSub(unsigned int* address, unsigned int value);
+__device__ int atomicMin(int* address, int value);
+__device__ unsigned int atomicMin(unsigned int* address, unsigned int value);
+__device__ int atomicMax(int* address, int value);
+__device__ unsigned int atomicMax(unsigned int* address, unsigned int value);
+__device__ int atomicAnd(int* address, int value);
+__device__ unsigned int atomicAnd(unsigned int* address, unsigned int value);
+__device__ int atomicOr(int* address, int value);
+__device__ unsigned int atomicOr(unsigned int* address, unsigned int value);
+__device__ int atomicXor(int* address, int value);
+__device__ unsigned int atomicXor(unsigned int* address, unsigned int value);
+
+// Replace the value
+__device__ int atomicExch(int* address, int value);
+__device__ unsigned int atomicExch(unsigned int* address, unsigned int value);
+__device__ float atomicExch(float* address, float value);
+
+// Replace the value only if it equals compare
+__device__ int atomicCAS(int* address, int compare, int value);
+__device__ unsigned int atomicCAS(unsigned int* address, unsigned int compare, unsigned int value);
+
+// Count up to the limit and start again from 0, or count down to 0 and start again from the limit
+__device__ unsigned int atomicInc(unsigned int* address, unsigned int limit);
+__device__ unsigned int atomicDec(unsigned int* address, unsigned int limit);
 #endif
 
 enum cudaError_t {

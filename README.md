@@ -21,6 +21,7 @@ This translates, builds, and runs one demo. Use `make` to run all of them.
 | `mandelbrot` | Draws the Mandelbrot set and saves it to `build/mandelbrot.ppm` |
 | `reduction` | Adds up a million numbers using shared memory |
 | `histogram` | Counts how often each value appears using atomics |
+| `atomics` | Checks every atomic function with many threads at once |
 
 Each demo does the same calculation on the CPU and prints `PASSED` if the results match:
 
@@ -46,7 +47,7 @@ To run your own kernel, add a `.cu` file to `demos/` and put its name in the `DE
 - `#define` and `const` values at the top of the file
 - Structs, and vector types such as `float2`, `float3` and `float4`
 - `__shared__` memory and `__syncthreads()`
-- `atomicAdd` on GPU memory
+- All of CUDA's basic atomic functions, such as `atomicAdd`, `atomicMax` and `atomicCAS`
 - Common `float` math functions such as `sqrtf`, `expf` and `powf`
 
 ## Limits

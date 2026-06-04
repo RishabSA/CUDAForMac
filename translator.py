@@ -13,46 +13,6 @@ from clang.cindex import (
     TypeKind,
 )
 
-# Metal has different names for math functions from CUDA
-metal_header = """#include <metal_stdlib>
-using namespace metal;
-
-#define sqrtf sqrt
-#define expf exp
-#define logf log
-#define sinf sin
-#define cosf cos
-#define tanf tan
-#define floorf floor
-#define ceilf ceil
-#define fabsf fabs
-#define fminf fmin
-#define fmaxf fmax
-#define powf pow
-
-// Metal's normal 3-value types take up 16 bytes, but CUDA's take up 12
-typedef uint3 thread_position;
-#define float3 packed_float3
-#define int3 packed_int3
-#define uint3 packed_uint3
-
-#define make_float2 float2
-#define make_float3 float3
-#define make_float4 float4
-#define make_int2 int2
-#define make_int3 int3
-#define make_int4 int4
-#define make_uint3 uint3
-
-#define __shared__ threadgroup
-#define __syncthreads() threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device)
-
-template <typename Type, typename Value>
-Type atomicAdd(device Type* address, Value value) {
-    return atomic_fetch_add_explicit((device atomic<Type>*)address, value, memory_order_relaxed);
-}
-"""
-
 # Metal passes the thread position to a kernel as extra parameters
 thread_parameters = [
     "thread_position threadIdx [[thread_position_in_threadgroup]]",
@@ -286,7 +246,8 @@ if __name__ == "__main__":
         check_parameters(kernel)
 
     # Helpers go first, because Metal needs them before the kernels that call them
-    metal_code = [metal_header] + translate_declarations(translation_unit, source)
+    metal_code = [Path("cuda_functions.metal").read_text()]
+    metal_code += translate_declarations(translation_unit, source)
 
     for helper in helpers:
         metal_code.append(translate_helper(helper, source))
