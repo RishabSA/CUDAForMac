@@ -16,6 +16,9 @@ static id<MTLDevice> device = MTLCreateSystemDefaultDevice();
 // Every allocated buffer, stored by the address the program sees
 static std::map<void*, id<MTLBuffer>> buffers;
 
+// Saved for cudaGetLastError
+static cudaError_t last_error = cudaSuccess;
+
 // Launch details
 static dim3 launch_grid_size;
 static dim3 launch_block_size;
@@ -29,7 +32,8 @@ static void stop_with_error(NSString* message) {
 cudaError_t cudaMalloc(void** pointer, size_t size) {
     id<MTLBuffer> buffer = [device newBufferWithLength:size options:MTLResourceStorageModeShared];
     if (buffer == nullptr) {
-        return cudaErrorMemoryAllocation;
+        last_error = cudaErrorMemoryAllocation;
+        return last_error;
     }
 
     *pointer = buffer.contents;
@@ -46,16 +50,33 @@ cudaError_t cudaFree(void* pointer) {
 
     // Removing the buffer from the map releases its memory
     if (buffers.erase(pointer) == 0) {
-        return cudaErrorInvalidDevicePointer;
+        last_error = cudaErrorInvalidDevicePointer;
+        return last_error;
     }
 
     return cudaSuccess;
 }
 
 cudaError_t cudaMemcpy(void* destination, const void* source, size_t size, cudaMemcpyKind kind) {
-    // The CPU and GPU share memory on Apple Silicon, so every direction is a normal copy
+    // CPU and GPU share memory on Apple Silicon
     memcpy(destination, source, size);
     return cudaSuccess;
+}
+
+cudaError_t cudaMemset(void* pointer, int value, size_t size) {
+    memset(pointer, value, size);
+    return cudaSuccess;
+}
+
+cudaError_t cudaDeviceSynchronize() {
+    return cudaSuccess;
+}
+
+cudaError_t cudaGetLastError() {
+    cudaError_t error = last_error;
+    last_error = cudaSuccess;
+
+    return error;
 }
 
 // Compiles the Metal file that sits next to the program, such as build/saxpy.metal for build/saxpy
@@ -79,7 +100,7 @@ static id<MTLLibrary> load_metal_library() {
     return library;
 }
 
-// Clang names the CPU side of a kernel "__device_stub__saxpy(int, float)", and this returns "saxpy"
+// Clang names the CPU side of a kernel "__device_stub__name(int, float)", so return "name"
 static std::string get_kernel_name(const void* kernel) {
     Dl_info symbol;
     dladdr(kernel, &symbol);
@@ -109,7 +130,7 @@ extern "C" cudaError_t cudaSetupArgument(const void* argument, size_t size, size
 }
 
 static void set_kernel_argument(id<MTLComputeCommandEncoder> encoder, const std::vector<char>& argument, int index) {
-    // Check if the argument is a pointer into one of our buffers, including pointers like x + 10
+    // Check if the argument is a pointer into a buffer
     if (argument.size() == sizeof(void*)) {
         char* pointer;
         memcpy(&pointer, argument.data(), sizeof(pointer));

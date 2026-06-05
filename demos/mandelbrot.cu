@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "cuda_runtime.h"
+#include "timer.h"
 
 // Counts how many steps a point takes to escape, up to the maximum
 __host__ __device__ int count_steps(float point_x, float point_y, int maximum_steps) {
@@ -44,29 +45,42 @@ int main() {
     const int maximum_steps = 200;
     const char* image_path = "build/mandelbrot.ppm";
 
-    std::vector<int> steps(width * height);
+    std::vector<int> steps(width * height), expected(width * height);
     size_t memory_size = steps.size() * sizeof(int);
     int* gpu_steps;
     cudaMalloc((void**)&gpu_steps, memory_size);
 
+    // Launch once with nothing to do, so the time to compile the kernel is not counted
+    mandelbrot<<<1, 1>>>(0, 0, maximum_steps, gpu_steps);
+
     // The image size divides evenly into blocks
     dim3 grid(width / block_size, height / block_size);
     dim3 block(block_size, block_size);
+    double gpu_start = get_milliseconds();
     mandelbrot<<<grid, block>>>(width, height, maximum_steps, gpu_steps);
+    cudaDeviceSynchronize();
+    double gpu_time = get_milliseconds() - gpu_start;
 
     cudaMemcpy(steps.data(), gpu_steps, memory_size, cudaMemcpyDeviceToHost);
     cudaFree(gpu_steps);
 
-    // Count the pixels that differ from the same calculation on the CPU
-    int different_pixels = 0;
+    // Do the same calculation on the CPU
+    double cpu_start = get_milliseconds();
     for (int row = 0; row < height; row++) {
         for (int column = 0; column < width; column++) {
             float point_x = -2.0f + 3.0f * column / width;
             float point_y = -1.0f + 2.0f * row / height;
 
-            if (steps[row * width + column] != count_steps(point_x, point_y, maximum_steps)) {
-                different_pixels++;
-            }
+            expected[row * width + column] = count_steps(point_x, point_y, maximum_steps);
+        }
+    }
+    double cpu_time = get_milliseconds() - cpu_start;
+
+    // Count the pixels that differ
+    int different_pixels = 0;
+    for (int index = 0; index < width * height; index++) {
+        if (steps[index] != expected[index]) {
+            different_pixels++;
         }
     }
 
@@ -90,6 +104,8 @@ int main() {
     printf("Mandelbrot image of %d x %d pixels\n", width, height);
     printf("Different pixels: %d\n", different_pixels);
     printf("Saved to %s\n", image_path);
+    printf("GPU time: %.2f ms\n", gpu_time);
+    printf("CPU time: %.2f ms\n", cpu_time);
     printf("%s\n", passed ? "PASSED" : "FAILED");
 
     return passed ? 0 : 1;

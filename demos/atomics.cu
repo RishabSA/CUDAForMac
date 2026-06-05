@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cuda_runtime.h"
+#include "timer.h"
 
 // One value for each atomic function
 struct Results {
@@ -85,12 +86,15 @@ int main() {
     results.and_bits = -1;
     Results expected = results;
 
-    // Create the values and do the same work on the CPU, one value at a time
+    // Create the values
     std::vector<int> values(count);
     for (int index = 0; index < count; index++) {
-        int value = (index * 37 % 1000 + 1) * 8 + 5;
-        values[index] = value;
+        values[index] = (index * 37 % 1000 + 1) * 8 + 5;
+    }
 
+    // Do the same work on the CPU, one value at a time
+    double cpu_start = get_milliseconds();
+    for (int value : values) {
         expected.added += value;
         expected.subtracted -= value;
         expected.smallest = value < expected.smallest ? value : expected.smallest;
@@ -101,6 +105,7 @@ int main() {
         expected.counted_up = expected.counted_up >= counter_limit ? 0 : expected.counted_up + 1;
         expected.counted_down = expected.counted_down == 0 ? counter_limit : expected.counted_down - 1;
     }
+    double cpu_time = get_milliseconds() - cpu_start;
 
     // Copy the values to the GPU
     int* gpu_values;
@@ -110,8 +115,14 @@ int main() {
     cudaMemcpy(gpu_values, values.data(), count * sizeof(int), cudaMemcpyHostToDevice);
     cudaMemcpy(gpu_results, &results, sizeof(Results), cudaMemcpyHostToDevice);
 
+    // Launch once with nothing to do, so the time to compile the kernel is not counted
+    run_atomics<<<1, 1>>>(0, gpu_values, gpu_results);
+
     int block_count = (count + block_size - 1) / block_size;
+    double gpu_start = get_milliseconds();
     run_atomics<<<block_count, block_size>>>(count, gpu_values, gpu_results);
+    cudaDeviceSynchronize();
+    double gpu_time = get_milliseconds() - gpu_start;
 
     cudaMemcpy(&results, gpu_results, sizeof(Results), cudaMemcpyDeviceToHost);
     cudaFree(gpu_values);
@@ -128,6 +139,8 @@ int main() {
     check("atomicCAS", results.claim_count, 1);
     check("atomicInc", results.counted_up, expected.counted_up);
     check("atomicDec", results.counted_down, expected.counted_down);
+    printf("GPU time: %.2f ms\n", gpu_time);
+    printf("CPU time: %.2f ms\n", cpu_time);
     printf("%s\n", passed ? "PASSED" : "FAILED");
 
     return passed ? 0 : 1;

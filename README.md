@@ -23,14 +23,7 @@ This translates, builds, and runs one demo. Use `make` to run all of them.
 | `histogram` | Counts how often each value appears using atomics |
 | `atomics` | Checks every atomic function with many threads at once |
 
-Each demo does the same calculation on the CPU and prints `PASSED` if the results match:
-
-```
-Reduction of 1000000 numbers
-GPU total: 49500000
-CPU total: 49500000
-PASSED
-```
+Each demo does the same calculation on the CPU, shows how long the GPU and CPU took, and prints `PASSED` if the results match.
 
 To run your own kernel, add a `.cu` file to `demos/` and put its name in the `DEMOS` list in the `Makefile`.
 
@@ -42,6 +35,7 @@ To run your own kernel, add a `.cu` file to `demos/` and put its name in the `DE
 
 ## What works
 
+- `cudaMalloc`, `cudaFree`, `cudaMemcpy`, `cudaMemset`, `cudaDeviceSynchronize` and `cudaGetLastError`
 - `threadIdx`, `blockIdx`, `blockDim` and `gridDim`, in up to three dimensions
 - `__device__` helper functions
 - `#define` and `const` values at the top of the file

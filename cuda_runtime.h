@@ -137,6 +137,10 @@ typedef struct CUDAStream* cudaStream_t;
 extern "C" cudaError_t cudaMalloc(void** pointer, size_t size);
 extern "C" cudaError_t cudaFree(void* pointer);
 extern "C" cudaError_t cudaMemcpy(void* destination, const void* source, size_t size, cudaMemcpyKind kind);
+extern "C" cudaError_t cudaMemset(void* pointer, int value, size_t size);
+
+extern "C" cudaError_t cudaDeviceSynchronize();
+extern "C" cudaError_t cudaGetLastError();
 
 // Clang turns kernel<<<grid, block>>>() into a call to this
 extern "C" cudaError_t cudaConfigureCall(dim3 grid_size, dim3 block_size, size_t shared_size = 0, cudaStream_t stream = 0);

@@ -16,7 +16,7 @@ $(DEMOS): %: build/% build/%.metal
 build/%: build/%.o build/cuda_runtime.o
 	clang++ $^ -framework Metal -framework Foundation -o $@
 
-build/%.o: demos/%.cu cuda_runtime.h | build
+build/%.o: demos/%.cu demos/timer.h cuda_runtime.h | build
 	clang++ $(CXXFLAGS) $(CUDAFLAGS) -c $< -o $@
 
 build/cuda_runtime.o: cuda_runtime.mm cuda_runtime.h | build

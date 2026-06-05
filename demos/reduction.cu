@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cuda_runtime.h"
+#include "timer.h"
 
 const int block_size = 256;
 
@@ -36,13 +37,19 @@ int main() {
     const int count = 1000000;
     const int block_count = (count + block_size - 1) / block_size;
 
-    // Create the numbers and add them up on the CPU
+    // Create the numbers
     std::vector<int> values(count), block_sums(block_count);
-    int expected = 0;
     for (int index = 0; index < count; index++) {
         values[index] = index % 100;
+    }
+
+    // Add them up on the CPU
+    int expected = 0;
+    double cpu_start = get_milliseconds();
+    for (int index = 0; index < count; index++) {
         expected += values[index];
     }
+    double cpu_time = get_milliseconds() - cpu_start;
 
     // Copy the numbers to the GPU
     int* gpu_values;
@@ -51,7 +58,13 @@ int main() {
     cudaMalloc((void**)&gpu_block_sums, block_count * sizeof(int));
     cudaMemcpy(gpu_values, values.data(), count * sizeof(int), cudaMemcpyHostToDevice);
 
+    // Launch once with nothing to do, so the time to compile the kernel is not counted
+    sum_blocks<<<1, block_size>>>(0, gpu_values, gpu_block_sums);
+
+    double gpu_start = get_milliseconds();
     sum_blocks<<<block_count, block_size>>>(count, gpu_values, gpu_block_sums);
+    cudaDeviceSynchronize();
+    double gpu_time = get_milliseconds() - gpu_start;
 
     cudaMemcpy(block_sums.data(), gpu_block_sums, block_count * sizeof(int), cudaMemcpyDeviceToHost);
     cudaFree(gpu_values);
@@ -67,6 +80,8 @@ int main() {
     printf("Reduction of %d numbers\n", count);
     printf("GPU total: %d\n", total);
     printf("CPU total: %d\n", expected);
+    printf("GPU time: %.2f ms\n", gpu_time);
+    printf("CPU time: %.2f ms\n", cpu_time);
     printf("%s\n", passed ? "PASSED" : "FAILED");
 
     return passed ? 0 : 1;

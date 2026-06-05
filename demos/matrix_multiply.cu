@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "cuda_runtime.h"
+#include "timer.h"
 
 // Computes result = first * second, with one thread for each value in the result
 __global__ void matrix_multiply(int size, const float* first, const float* second, float* result) {
@@ -29,7 +30,7 @@ int main() {
     const int value_count = size * size;
 
     // Create two matrices, stored one row after another
-    std::vector<float> first(value_count), second(value_count), result(value_count);
+    std::vector<float> first(value_count), second(value_count), result(value_count), expected(value_count);
     for (int index = 0; index < value_count; index++) {
         first[index] = (index % 7) * 0.5f;
         second[index] = (index % 5) - 2.0f;
@@ -46,31 +47,46 @@ int main() {
     cudaMemcpy(gpu_first, first.data(), memory_size, cudaMemcpyHostToDevice);
     cudaMemcpy(gpu_second, second.data(), memory_size, cudaMemcpyHostToDevice);
 
+    // Launch once with nothing to do, so the time to compile the kernel is not counted
+    matrix_multiply<<<1, 1>>>(0, gpu_first, gpu_second, gpu_result);
+
     // Run the kernel on a 2D grid that covers the whole result
     int block_count = (size + block_size - 1) / block_size;
+    double gpu_start = get_milliseconds();
     matrix_multiply<<<dim3(block_count, block_count), dim3(block_size, block_size)>>>(size, gpu_first, gpu_second, gpu_result);
+    cudaDeviceSynchronize();
+    double gpu_time = get_milliseconds() - gpu_start;
 
     cudaMemcpy(result.data(), gpu_result, memory_size, cudaMemcpyDeviceToHost);
     cudaFree(gpu_first);
     cudaFree(gpu_second);
     cudaFree(gpu_result);
 
-    // Compare the GPU result with the same calculation on the CPU
-    float largest_error = 0.0f;
+    // Do the same calculation on the CPU
+    double cpu_start = get_milliseconds();
     for (int row = 0; row < size; row++) {
         for (int column = 0; column < size; column++) {
-            float expected = 0.0f;
+            float total = 0.0f;
             for (int index = 0; index < size; index++) {
-                expected += first[row * size + index] * second[index * size + column];
+                total += first[row * size + index] * second[index * size + column];
             }
 
-            largest_error = fmaxf(largest_error, fabsf(result[row * size + column] - expected));
+            expected[row * size + column] = total;
         }
+    }
+    double cpu_time = get_milliseconds() - cpu_start;
+
+    // Compare the results
+    float largest_error = 0.0f;
+    for (int index = 0; index < value_count; index++) {
+        largest_error = fmaxf(largest_error, fabsf(result[index] - expected[index]));
     }
 
     bool passed = largest_error < 0.001f;
     printf("Matrix multiply on two %d x %d matrices\n", size, size);
     printf("Largest error: %g\n", largest_error);
+    printf("GPU time: %.2f ms\n", gpu_time);
+    printf("CPU time: %.2f ms\n", cpu_time);
     printf("%s\n", passed ? "PASSED" : "FAILED");
 
     return passed ? 0 : 1;
