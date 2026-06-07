@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "cuda_runtime.h"
-#include "timer.h"
+#include "helpers/timer.h"
 
 // Computes y = scale * x + y, with one thread for each element
 __global__ void saxpy(int count, float scale, const float* x, float* y) {

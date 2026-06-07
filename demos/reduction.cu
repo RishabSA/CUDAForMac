@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "cuda_runtime.h"
-#include "timer.h"
+#include "helpers/timer.h"
 
 const int block_size = 256;
 

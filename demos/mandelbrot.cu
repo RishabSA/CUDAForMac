@@ -6,7 +6,8 @@
 #include <vector>
 
 #include "cuda_runtime.h"
-#include "timer.h"
+#include "helpers/image.h"
+#include "helpers/timer.h"
 
 // Counts how many steps a point takes to escape, up to the maximum
 __host__ __device__ int count_steps(float point_x, float point_y, int maximum_steps) {
@@ -43,7 +44,6 @@ int main() {
     const int height = 1024;
     const int block_size = 16;
     const int maximum_steps = 200;
-    const char* image_path = "build/mandelbrot.ppm";
 
     std::vector<int> steps(width * height), expected(width * height);
     size_t memory_size = steps.size() * sizeof(int);
@@ -84,26 +84,23 @@ int main() {
         }
     }
 
-    // Save the image, with points that never escape in black and slower points brighter
-    FILE* image = fopen(image_path, "wb");
-    fprintf(image, "P6\n%d %d\n255\n", width, height);
+    // Color points that never escape black and slower points brighter
+    Image image;
     for (int step_count : steps) {
         float brightness = 0.0f;
         if (step_count < maximum_steps) {
             brightness = sqrtf((float)step_count / maximum_steps);
         }
 
-        int red = 255 * brightness * brightness;
-        int green = 255 * brightness;
-        int blue = 255 * sqrtf(brightness);
-        fprintf(image, "%c%c%c", red, green, blue);
+        image.push_back(255 * brightness * brightness);
+        image.push_back(255 * brightness);
+        image.push_back(255 * sqrtf(brightness));
     }
-    fclose(image);
 
     bool passed = different_pixels == 0;
     printf("Mandelbrot image of %d x %d pixels\n", width, height);
     printf("Different pixels: %d\n", different_pixels);
-    printf("Saved to %s\n", image_path);
+    save_png("results/mandelbrot.png", width, height, image);
     printf("GPU time: %.2f ms\n", gpu_time);
     printf("CPU time: %.2f ms\n", cpu_time);
     printf("%s\n", passed ? "PASSED" : "FAILED");

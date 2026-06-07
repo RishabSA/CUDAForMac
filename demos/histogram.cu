@@ -1,11 +1,14 @@
 // Histogram (counting how often each value appears)
 
 #include <stdio.h>
+#include <stdlib.h>
 
+#include <algorithm>
 #include <vector>
 
 #include "cuda_runtime.h"
-#include "timer.h"
+#include "helpers/image.h"
+#include "helpers/timer.h"
 
 const int bin_count = 64;
 
@@ -23,10 +26,10 @@ int main() {
     const int count = 1000000;
     const int block_size = 256;
 
-    // Create the values
+    // Create values by adding four random numbers, which makes middle values more common
     std::vector<int> values(count), bins(bin_count), expected(bin_count, 0);
     for (int index = 0; index < count; index++) {
-        values[index] = (index % 1000) * (index % 7) % bin_count;
+        values[index] = rand() % 16 + rand() % 16 + rand() % 16 + rand() % 16;
     }
 
     // Count them on the CPU
@@ -65,9 +68,29 @@ int main() {
         }
     }
 
+    // Draw a bar for each bin, where the largest bin fills the height of the image
+    const int bar_width = 12;
+    const int width = bin_count * bar_width;
+    const int height = 400;
+    int largest_bin = *std::max_element(bins.begin(), bins.end());
+
+    Image image;
+    for (int row = 0; row < height; row++) {
+        for (int column = 0; column < width; column++) {
+            int bar_height = (long)bins[column / bar_width] * height / largest_bin;
+
+            // Leave a small gap between the bars
+            bool inside_bar = height - row <= bar_height && column % bar_width < bar_width - 2;
+            image.push_back(inside_bar ? 90 : 0);
+            image.push_back(inside_bar ? 170 : 0);
+            image.push_back(inside_bar ? 255 : 0);
+        }
+    }
+
     bool passed = different_bins == 0;
     printf("Histogram of %d values in %d bins\n", count, bin_count);
     printf("Different bins: %d\n", different_bins);
+    save_png("results/histogram.png", width, height, image);
     printf("GPU time: %.2f ms\n", gpu_time);
     printf("CPU time: %.2f ms\n", cpu_time);
     printf("%s\n", passed ? "PASSED" : "FAILED");

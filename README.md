@@ -18,14 +18,37 @@ This translates, builds, and runs one demo. Use `make` to run all of them.
 | --- | --- |
 | `saxpy` | Computes `scale * x + y` for a million numbers |
 | `matrix_multiply` | Multiplies two 500 x 500 matrices |
-| `mandelbrot` | Draws the Mandelbrot set and saves it to `build/mandelbrot.ppm` |
+| `mandelbrot` | Draws the Mandelbrot set and saves it as an image |
 | `reduction` | Adds up a million numbers using shared memory |
-| `histogram` | Counts how often each value appears using atomics |
+| `histogram` | Counts how often each value appears using atomics and draws a bar chart |
 | `atomics` | Checks every atomic function with many threads at once |
+| `n_body` | Simulates two galaxies of particles pulling on each other with gravity |
 
 Each demo does the same calculation on the CPU, shows how long the GPU and CPU took, and prints `PASSED` if the results match.
 
 To run your own kernel, add a `.cu` file to `demos/` and put its name in the `DEMOS` list in the `Makefile`.
+
+## Results
+
+These images were calculated on a Mac GPU by the CUDA kernels in `demos/`. The demos create them again every time they run.
+
+### N-body
+
+Two galaxies with 8,192 particles in total collide. Every particle pulls on every other one.
+
+![Two galaxies of particles colliding](results/n_body.gif)
+
+### Mandelbrot
+
+Each pixel is calculated by its own thread.
+
+![The Mandelbrot set](results/mandelbrot.png)
+
+### Histogram
+
+A million values sorted into 64 bins. Each value is the sum of four random numbers, so the middle values are the most common.
+
+![Bar chart with a bell curve](results/histogram.png)
 
 ## How it works
 

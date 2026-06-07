@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "cuda_runtime.h"
-#include "timer.h"
+#include "helpers/timer.h"
 
 // Computes result = first * second, with one thread for each value in the result
 __global__ void matrix_multiply(int size, const float* first, const float* second, float* result) {
