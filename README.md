@@ -6,23 +6,23 @@ CUDA code normally needs an NVIDIA GPU. This project translates CUDA kernels to 
 
 ## Running the demos
 
-You need a Mac with Apple Silicon, macOS 15 or newer, [Xcode](https://developer.apple.com/xcode/), and [uv](https://docs.astral.sh/uv/).
+You need a Mac with Apple Silicon, [Xcode](https://developer.apple.com/xcode/), and [uv](https://docs.astral.sh/uv/).
 
 ```
 make saxpy
 ```
 
-This translates, builds, and runs one demo. Use `make` to run all of them.
+This translates, builds, and runs one demo. The first build also downloads [metal-cpp](https://github.com/apple/metal-cpp), Apple's C++ headers for Metal. Use `make` to run all of them.
 
-| Demo | What it does |
-| --- | --- |
-| `saxpy` | Computes `scale * x + y` for a million numbers |
-| `matrix_multiply` | Multiplies two 500 x 500 matrices |
-| `mandelbrot` | Draws the Mandelbrot set and saves it as an image |
-| `reduction` | Adds up a million numbers using shared memory |
-| `histogram` | Counts how often each value appears using atomics and draws a bar chart |
-| `atomics` | Checks every atomic function with many threads at once |
-| `n_body` | Simulates two galaxies of particles pulling on each other with gravity |
+| Demo              | What it does                                                            |
+| ----------------- | ----------------------------------------------------------------------- |
+| `saxpy`           | Computes `scale * x + y` for a million numbers                          |
+| `matrix_multiply` | Multiplies two 500 x 500 matrices                                       |
+| `mandelbrot`      | Draws the Mandelbrot set and saves it as an image                       |
+| `reduction`       | Adds up a million numbers using shared memory                           |
+| `histogram`       | Counts how often each value appears using atomics and draws a bar chart |
+| `atomics`         | Checks every atomic function with many threads at once                  |
+| `n_body`          | Simulates two galaxies of particles pulling on each other with gravity  |
 
 Each demo does the same calculation on the CPU, shows how long the GPU and CPU took, and prints `PASSED` if the results match.
 
@@ -53,7 +53,7 @@ A million values sorted into 64 bins. Each value is the sum of four random numbe
 ## How it works
 
 1. **Translator:** `translator.py` reads the kernels in a `.cu` file with clang and rewrites them as Metal code. For example, pointers become GPU buffers, and `__shared__` memory becomes `threadgroup` memory.
-2. **Runtime:** `cuda_runtime.mm` provides the CUDA functions that the rest of the program calls, such as `cudaMalloc` and `cudaMemcpy`, and launches the kernels with Metal.
+2. **Runtime:** `cuda_runtime.cpp` provides the CUDA functions that the rest of the program calls, such as `cudaMalloc` and `cudaMemcpy`, and launches the kernels with Metal.
 3. **Build:** the `Makefile` compiles the CPU side of the `.cu` file with clang, which already understands CUDA syntax such as `kernel<<<grid, block>>>()`.
 
 ## What works
